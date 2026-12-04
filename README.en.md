@@ -33,7 +33,9 @@ Both addons have a single setting, **API client ID**. A default value is built i
 
 The addons talk to the public "ava" API, which RTV Slovenija makes available, and hand Kodi only a URL pointing at RTV's own streaming servers. Nothing is copied, cached or redistributed.
 
-The more modern "4d" API rejects unauthenticated requests, but `ava` still serves the archive, which is what makes the addons work.
+The more modern "4d" API rejects unauthenticated requests, but "ava" still serves the archive, which is what makes the addons work.
+
+I have not verified this, but the API is probably geographically restricted and available only in Slovenia.
 
 ## Disclaimer
 

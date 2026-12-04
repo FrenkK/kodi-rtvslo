@@ -27,13 +27,15 @@ Potrebujete Kodi 19 (Matrix) ali novejši; preizkušeno na Kodi 21.3 na Raspberr
 
 ## Nastavitve
 
-Oba dodatka imata eno samo nastavitev, **API client ID**. Privzeta vrednost je že vgrajena. Nastavitev je izpostavljena zato, ker lahko RTV ključ kadarkoli zamenja — če brskanje ali predvajanje nenadoma preneha delovati, utegne biti rešitev posodobitev te vrednosti, brez čakanja na novo izdajo dodatkov.
+Oba dodatka imata eno samo nastavitev, **API client ID**. Privzeta vrednost je že vgrajena. Nastavitev je izpostavljena zato, ker lahko RTV ključ kadarkoli zamenja — če brskanje ali predvajanje nenadoma prenehata delovati, utegne biti rešitev posodobitev te vrednosti, brez čakanja na novo izdajo dodatkov.
 
 ## Kako to deluje
 
-Dodatka komunicirata z javnim API "ava", ki ga daje na voljo RTV Slovenija in sistemu Kodi posredujeta le naslov URL, ki kaže na strežnike za pretakanje pri RTV. Nič se ne kopira, predpomni ali znova oddaja.
+Dodatka komunicirata z javnim API "ava", ki ga daje na voljo RTV Slovenija, in sistemu Kodi posredujeta le naslov URL, ki kaže na strežnike za pretakanje pri RTV. Nič se ne kopira, predpomni ali znova oddaja.
 
-Sodobnejši API "4d" zavrača zahteve brez overjanja, `ava` pa še vedno streže arhiv, kar omogoča delovanje dodatkov.
+Sodobnejši API "4d" zavrača zahteve brez overjanja, "ava" pa še vedno streže arhiv, kar omogoča delovanje dodatkov.
+
+Tega nisem preveril, ampak verjetno je API zemljepisno omejen in dostopen samo v Sloveniji.
 
 ## Pravno obvestilo
 
