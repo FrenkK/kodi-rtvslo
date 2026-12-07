@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <settings>
-    <category label="Splosno">
+    <category label="Splošno">
         <setting id="client_id" type="text" label="API client ID" default="82013fb3a531d5414f478747c1aca622"/>
     </category>
 </settings>

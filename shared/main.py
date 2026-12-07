@@ -9,6 +9,8 @@ Talks to the public 'ava' API on api.rtvslo.si:
   getShowsSearch  shows, filtered by first letter
   getSearch       recordings, filtered by showId or free text
   getRecording    resolves one recording to an HLS playlist or a progressive file
+  getLivestreams  every live station RTV broadcasts, radio and TV together
+  getLive/<id>    resolves one station to a signed HLS URL (token expires)
 
 Media mapping (verified against the live API):
   shows:      mediaType is 'tv', 'radio' or 'mixed'
@@ -46,6 +48,13 @@ PARAMS = dict(urllib.parse.parse_qsl(sys.argv[2][1:]))
 
 LETTERS = ['A', 'B', 'C', '\u010c', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L',
            'M', 'N', 'O', 'P', 'R', 'S', '\u0160', 'T', 'U', 'V', 'Z', '\u017d', '0']
+
+# Main channels first; anything not listed here sorts alphabetically after them.
+LIVE_PRIORITY = [
+    'tv.slo1', 'tv.slo2', 'tv.slo3', 'tv.mmctv', 'tv.mmctv2', 'tv.mb1', 'tv.kp1',
+    'ra.a1', 'ra.val202', 'ra.ars', 'ra.kp', 'ra.capo', 'ra.mb1', 'ra.mmr',
+    'ra.rsi', 'ra.raz', 'ra.sport202', 'ra.ukr',
+]
 
 
 def log(message, level=xbmc.LOGINFO):
@@ -157,8 +166,9 @@ def add_recordings(recordings):
 
 def root_menu():
     xbmcplugin.setContent(ADDON_HANDLE, CONTENT)
-    latest_label = 'Najnovejse radijske oddaje' if IS_AUDIO else 'Najnovejse v arhivu'
-    shows_label = 'Radijske oddaje A-Z' if IS_AUDIO else 'Oddaje A-Z'
+    latest_label = 'Najnovejše radijske oddaje' if IS_AUDIO else 'Najnovejše v arhivu'
+    shows_label = 'Radijske oddaje A-Ž' if IS_AUDIO else 'Oddaje A-Ž'
+    add_item('V živo', build_url(mode='live'), True)
     add_item(latest_label, build_url(mode='latest', page=0), True)
     add_item(shows_label, build_url(mode='letters'), True)
     add_item('Iskanje', build_url(mode='search'), True)
@@ -351,7 +361,7 @@ def play(recording_id):
         response = api_get('getRecording/%s' % recording_id)
     except Exception as exc:
         log('getRecording(%s) failed: %s' % (recording_id, exc), xbmc.LOGERROR)
-        notify('RTV Slovenija', 'Predvajanje ni mogoce (napaka API).')
+        notify('RTV Slovenija', 'Predvajanje ni mogoče (napaka API).')
         xbmcplugin.setResolvedUrl(ADDON_HANDLE, False, xbmcgui.ListItem())
         return
 
@@ -366,6 +376,118 @@ def play(recording_id):
     log('playing %s -> %s' % (recording_id, stream_url))
     item = xbmcgui.ListItem(path=stream_url)
     item.setMimeType(mime_type)
+    item.setContentLookup(False)
+    xbmcplugin.setResolvedUrl(ADDON_HANDLE, True, item)
+
+
+def natural_key(text):
+    """Split text so 'MMC 2' sorts before 'MMC 11' instead of after it."""
+    parts = []
+    digits = ''
+    for char in text:
+        if char.isdigit():
+            digits += char
+            continue
+        if digits:
+            parts.append((1, int(digits), ''))
+            digits = ''
+        parts.append((0, 0, char.lower()))
+    if digits:
+        parts.append((1, int(digits), ''))
+    return parts
+
+
+def live_sort_key(station_id, station):
+    try:
+        index = LIVE_PRIORITY.index(station_id)
+    except ValueError:
+        index = len(LIVE_PRIORITY)
+    return (index, natural_key(station.get('title') or ''))
+
+
+def list_live():
+    """List the live stations of this addon's media type.
+
+    getLivestreams returns every station RTV broadcasts, radio and TV in one
+    dictionary, so each addon keeps only its own half. Monitoring feeds (ids
+    ending in _monit) are duplicates of the main station and are skipped.
+    """
+    xbmcplugin.setContent(ADDON_HANDLE, CONTENT)
+    try:
+        response = api_get('getLivestreams')
+    except Exception as exc:
+        log('getLivestreams failed: %s' % exc, xbmc.LOGERROR)
+        notify('RTV Slovenija', 'Napaka pri branju seznama prenosov v živo.')
+        xbmcplugin.endOfDirectory(ADDON_HANDLE, succeeded=False)
+        return
+
+    stations = []
+    for station_id, station in (response or {}).items():
+        if not isinstance(station, dict):
+            continue
+        if station.get('mediaType') != MEDIA_TYPE:
+            continue
+        if station_id.endswith('_monit'):
+            continue
+        stations.append((station_id, station))
+
+    stations.sort(key=lambda pair: live_sort_key(pair[0], pair[1]))
+
+    for station_id, station in stations:
+        title = station.get('title') or station_id
+        thumb = station.get('thumbnail') or ''
+        if IS_AUDIO:
+            info = {'title': title, 'artist': title}
+        else:
+            info = {'title': title, 'plot': 'Prenos v živo', 'mediatype': 'video'}
+        add_item(title,
+                 build_url(mode='play_live', id=station_id),
+                 False,
+                 art={'thumb': thumb, 'icon': thumb},
+                 info=info,
+                 playable=True)
+
+    log('live: %d %s stations' % (len(stations), MEDIA_TYPE))
+    xbmcplugin.endOfDirectory(ADDON_HANDLE)
+
+
+def play_live(station_id):
+    """Resolve one station at play time.
+
+    The stream URL carries a signed hdnts token with an expiry, so it has to
+    be fetched on every playback instead of being cached in the listing.
+    """
+    if not station_id:
+        xbmcplugin.setResolvedUrl(ADDON_HANDLE, False, xbmcgui.ListItem())
+        return
+    try:
+        response = api_get('getLive/%s' % station_id)
+    except Exception as exc:
+        log('getLive(%s) failed: %s' % (station_id, exc), xbmc.LOGERROR)
+        notify('RTV Slovenija', 'Predvajanje prenosa ni mogoče.')
+        xbmcplugin.setResolvedUrl(ADDON_HANDLE, False, xbmcgui.ListItem())
+        return
+
+    files = (response or {}).get('mediaFiles') or []
+    matching = [entry for entry in files if entry.get('mediaType') == MEDIA_TYPE]
+    chosen = (matching or files)[0] if files else None
+
+    stream_url = None
+    if chosen:
+        streamer = chosen.get('streamer')
+        filename = chosen.get('file')
+        if streamer and filename:
+            stream_url = '%s/%s' % (streamer.rstrip('/'), filename.lstrip('/'))
+
+    if not stream_url:
+        log('no live stream for %s' % station_id, xbmc.LOGERROR)
+        notify('RTV Slovenija', 'Za ta prenos ni najdene poti.')
+        xbmcplugin.setResolvedUrl(ADDON_HANDLE, False, xbmcgui.ListItem())
+        return
+
+    log('live %s -> %s' % (station_id, stream_url))
+    item = xbmcgui.ListItem(path=stream_url)
+    item.setMimeType('application/vnd.apple.mpegurl')
     item.setContentLookup(False)
     xbmcplugin.setResolvedUrl(ADDON_HANDLE, True, item)
 
@@ -386,6 +508,10 @@ def route():
         search_menu()
     elif mode == 'search_results':
         search_results(PARAMS.get('query', ''), int(PARAMS.get('page', '0')))
+    elif mode == 'live':
+        list_live()
+    elif mode == 'play_live':
+        play_live(PARAMS.get('id', ''))
     elif mode == 'play':
         play(PARAMS.get('id', ''))
     else:

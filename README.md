@@ -11,6 +11,7 @@ Neuradna dodatka za Kodi za **arhiv RTV Slovenija (365)** — televizija in radi
 
 ## Značilnosti
 
+- Predvajanje programov v živo (TV in radio)
 - Brskanje po oddajah po imenu (A–Ž) ali po najnovejših prispevkih v arhivu
 - Besedilno iskanje po celotnem arhivu
 - Seznami oddaj za posamezne serije, po straneh

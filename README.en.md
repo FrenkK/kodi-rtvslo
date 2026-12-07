@@ -11,6 +11,7 @@ Unofficial Kodi addons for the **RTV Slovenija (365) archive** — television an
 
 ## Features
 
+- Live playback of television and radio channels
 - Browse shows by name (A–Ž) or by the latest additions to the archive
 - Free-text search across the whole archive
 - Show lists for individual series, paginated
